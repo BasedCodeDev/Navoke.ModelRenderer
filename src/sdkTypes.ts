@@ -60,12 +60,9 @@ export interface WorkflowSdk {
     extractZip(zipPath: string, targetDir: string): Promise<void>;
   };
   browser: {
-    launchPersistentProfile(input: {
-      paths: unknown;
-      workflowId: string;
-      profileName: string;
-      headless?: boolean;
-    }): Promise<any>;
+    evaluateLocalPage<A, T>(options: {
+      html: string; width: number; height: number; signal: AbortSignal; roots: Record<string, string>;
+    }, evaluate: (input: A) => Promise<T>, input: A): Promise<T>;
   };
   packages?: {
     resolvePackageRoot(packageName: string): string;

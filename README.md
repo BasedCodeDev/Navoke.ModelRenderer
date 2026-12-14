@@ -1,6 +1,12 @@
 # Navoke Model Renderer
 
-Navoke workflow plugin `navoke.model-renderer` for plugin API 1. Navoke supplies Three.js and Chromium at runtime. For rendering tests, run `npx playwright install chromium` after installing development dependencies. On headless Linux, unset DISPLAY if X11 is unavailable.
+Navoke workflow plugin `navoke.model-renderer` for plugin API 1. Version 0.2.0 requires Navoke with the isolated local page SDK. The desktop app supplies Three.js and runs an offscreen Electron page with a fresh in-memory session per operation. No sign-in, listening server or separate browser is needed. Upgrade Navoke first. Older installations can use the previous plugin version.
+
+Render an OBJ or FBX, or a ZIP containing the model and textures. Convert GLB to a textured OBJ package first. The image workflow returns a PNG and camera metadata. Both workflows include bounds in their outputs.
+
+Run `node tests/integrated.cjs /path/to/built/Navoke /path/to/textured.zip` from the plugin checkout to compare render and analysis bounds, check pixel colors, alpha and cleanup with a textured model and the FBX fixture. Choose a colored subject that fits within the default camera. Set `NAVOKE_TEST_EXECUTABLE` to test a packaged app.
+
+Playwright is a development dependency for the independent test harness only. For rendering tests, run `npx playwright install chromium` after installing development dependencies. On headless Linux, unset DISPLAY if X11 is unavailable.
 
 ## Workflows
 

@@ -1,5 +1,4 @@
 import fs from "node:fs";
-import http from "node:http";
 import { createRequire } from "node:module";
 import path from "node:path";
 import type * as zod from "zod";
@@ -8,7 +7,7 @@ import type { WorkflowContext, WorkflowDefinition, WorkflowSdk } from "./sdkType
 export const MODEL_RENDER_IMAGE_WORKFLOW_ID = "navoke.model-renderer.render-image";
 export const MODEL_GEOMETRY_BOUNDS_WORKFLOW_ID = "navoke.model-renderer.geometry-bounds";
 
-const MODEL_RENDERER_VERSION = "0.1.0";
+const MODEL_RENDERER_VERSION = "0.2.0";
 const MODEL_ASSET_DIR_NAME = "model-assets";
 const TEXTURE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 const MODEL_EXTENSIONS = new Set([".obj", ".fbx"]);
@@ -481,23 +480,15 @@ async function renderModelImage(
   assets: ModelAssetDiscovery,
   request: RenderRequest
 ): Promise<RenderResult> {
-  const result = await withRendererPage(sdk, ctx, assets, request.width, request.height, async (page) => {
-    assertNotAborted(ctx.signal);
-    return (await page.evaluate((renderRequest: RenderRequest) => {
-      return (window as any).navokeModelRenderer.render(renderRequest) as Promise<RenderResult>;
-    }, request)) as RenderResult;
-  });
+  const result = await evaluateRenderer(sdk, ctx, assets, request.width, request.height,
+    (value: RenderRequest) => (window as any).navokeModelRenderer.render(value) as Promise<RenderResult>, request);
   return { ...result, bounds: withModelFormat(result.bounds, assets.format) };
 }
 
 async function readModelBounds(sdk: WorkflowSdk, ctx: WorkflowContext, assets: ModelAssetDiscovery): Promise<ModelBounds> {
   const descriptor = browserModelDescriptor(assets);
-  const bounds = await withRendererPage(sdk, ctx, assets, 256, 256, async (page) => {
-    assertNotAborted(ctx.signal);
-    return (await page.evaluate((model: BrowserModelDescriptor) => {
-      return (window as any).navokeModelRenderer.bounds(model) as Promise<ModelBounds>;
-    }, descriptor)) as ModelBounds;
-  });
+  const bounds = await evaluateRenderer(sdk, ctx, assets, 256, 256,
+    (model: BrowserModelDescriptor) => (window as any).navokeModelRenderer.bounds(model) as Promise<ModelBounds>, descriptor);
   return withModelFormat(bounds, assets.format);
 }
 
@@ -505,33 +496,16 @@ function withModelFormat(bounds: ModelBounds, modelFormat: ModelFormat): ModelBo
   return { ...bounds, modelFormat };
 }
 
-async function withRendererPage<T>(
-  sdk: WorkflowSdk,
-  ctx: WorkflowContext,
-  assets: ModelAssetDiscovery,
-  width: number,
-  height: number,
-  run: (page: any) => Promise<T>
+async function evaluateRenderer<A, T>(
+  sdk: WorkflowSdk, ctx: WorkflowContext, assets: ModelAssetDiscovery, width: number, height: number,
+  evaluate: (input: A) => Promise<T>, input: A
 ): Promise<T> {
-  const threeRoot = resolveAppPackageRoot(sdk, "three");
-  const rendererServer = await startRendererServer(threeRoot, assets.assetDir);
-  const context = await sdk.browser.launchPersistentProfile({
-    paths: ctx.paths,
-    workflowId: "model-renderer",
-    profileName: ctx.runId,
-    headless: true
-  });
-
-  try {
-    const page = context.pages()[0] ?? (await context.newPage());
-    await page.setViewportSize({ width, height });
-    await page.goto(rendererServer.url, { waitUntil: "load", timeout: 30_000 });
-    await page.waitForFunction(() => Boolean((window as any).navokeModelRenderer), undefined, { timeout: 30_000 });
-    return await run(page);
-  } finally {
-    await context.close().catch(() => undefined);
-    await rendererServer.close();
-  }
+  assertNotAborted(ctx.signal);
+  if (!sdk.browser.evaluateLocalPage) throw new Error("Update Navoke to a build supporting isolated Chromium rendering.");
+  return sdk.browser.evaluateLocalPage({
+    html: rendererHtml(), width, height, signal: ctx.signal,
+    roots: { three: resolveAppPackageRoot(sdk, "three"), model: assets.assetDir }
+  }, evaluate, input);
 }
 
 function resolveAppPackageRoot(sdk: WorkflowSdk, packageName: string): string {
@@ -554,67 +528,6 @@ function resolveAppPackageRoot(sdk: WorkflowSdk, packageName: string): string {
     const message = error instanceof Error ? error.message : String(error);
     throw new Error(`Unable to resolve bundled package "${packageName}". Restart Navoke after updating the app. ${message}`);
   }
-}
-
-async function startRendererServer(threeRoot: string, assetRoot: string): Promise<{ url: string; close(): Promise<void> }> {
-  const server = http.createServer((req, res) => {
-    try {
-      const url = new URL(req.url ?? "/", "http://127.0.0.1");
-      if (url.pathname === "/") {
-        res.setHeader("content-type", "text/html; charset=utf-8");
-        res.end(rendererHtml());
-        return;
-      }
-      if (url.pathname.startsWith("/three/")) {
-        serveStaticFile(res, threeRoot, url.pathname.slice("/three/".length));
-        return;
-      }
-      if (url.pathname.startsWith("/model/")) {
-        serveStaticFile(res, assetRoot, url.pathname.slice("/model/".length));
-        return;
-      }
-      res.statusCode = 404;
-      res.end("missing");
-    } catch (error) {
-      res.statusCode = 500;
-      res.end(error instanceof Error ? error.message : String(error));
-    }
-  });
-
-  await new Promise<void>((resolve, reject) => {
-    server.once("error", reject);
-    server.listen(0, "127.0.0.1", () => {
-      server.off("error", reject);
-      resolve();
-    });
-  });
-
-  const address = server.address();
-  if (!address || typeof address === "string") throw new Error("Renderer server did not expose a TCP port.");
-  return {
-    url: `http://127.0.0.1:${address.port}/`,
-    close: () =>
-      new Promise<void>((resolve) => {
-        server.close(() => resolve());
-      })
-  };
-}
-
-function serveStaticFile(res: http.ServerResponse, root: string, encodedRelativePath: string): void {
-  const relativePath = decodeURIComponent(encodedRelativePath).replace(/\\/g, "/");
-  const candidate = path.resolve(root, relativePath);
-  if (!isSameOrChildPath(root, candidate)) {
-    res.statusCode = 403;
-    res.end("forbidden");
-    return;
-  }
-  if (!fs.existsSync(candidate) || !fs.statSync(candidate).isFile()) {
-    res.statusCode = 404;
-    res.end("missing");
-    return;
-  }
-  res.setHeader("content-type", contentTypeForPath(candidate));
-  fs.createReadStream(candidate).pipe(res);
 }
 
 function rendererHtml(): string {
@@ -1153,19 +1066,6 @@ function formatVector(vector: Vector3Json): string {
 function formatNumber(value: number): string {
   if (!Number.isFinite(value)) return String(value);
   return Number.isInteger(value) ? String(value) : value.toFixed(4).replace(/0+$/, "").replace(/\.$/, "");
-}
-
-function contentTypeForPath(filePath: string): string {
-  const ext = path.extname(filePath).toLowerCase();
-  if (ext === ".js") return "text/javascript; charset=utf-8";
-  if (ext === ".wasm") return "application/wasm";
-  if (ext === ".json") return "application/json";
-  if (ext === ".obj" || ext === ".mtl") return "text/plain; charset=utf-8";
-  if (ext === ".png") return "image/png";
-  if (ext === ".jpg" || ext === ".jpeg") return "image/jpeg";
-  if (ext === ".webp") return "image/webp";
-  if (ext === ".gif") return "image/gif";
-  return "application/octet-stream";
 }
 
 function isSameOrChildPath(parent: string, candidate: string): boolean {
