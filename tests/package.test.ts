@@ -7,10 +7,11 @@ it("loads the Model Renderer workflow package with render and bounds workflows",
   const definitions = require("../" + plugin.entrypoint).createWorkflows({ schema: { z }, browser: {}, files: {} });
   const registrations: { definition: WorkflowDefinition }[] = definitions.map((definition: WorkflowDefinition) => ({ definition }));
   expect(definitions.map((workflow: WorkflowDefinition) => workflow.manifest.id)).toEqual(plugin.workflows);
+  for (const workflow of definitions) expect(workflow.manifest.version).toBe(plugin.version);
   expect(plugin.version).toBe(require("../package.json").version);
   expect(plugin).toMatchObject({
     id: "navoke.model-renderer",
-    pluginApiVersion: "1",
+    pluginApiVersion: "2",
     capabilities: ["filesystem.artifacts", "browser"]
   });
   expect(registrations.map((registration) => registration.definition.manifest.id)).toEqual([

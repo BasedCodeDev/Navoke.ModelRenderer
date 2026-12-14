@@ -1,6 +1,6 @@
 # Navoke Model Renderer
 
-Navoke workflow plugin `navoke.model-renderer` for plugin API 1. Version 0.2.0 requires Navoke with the isolated local page SDK. The desktop app supplies Three.js and runs an offscreen Electron page with a fresh in-memory session per operation. No sign-in, listening server or separate browser is needed. Upgrade Navoke first. Older installations can use the previous plugin version.
+Navoke workflow plugin `navoke.model-renderer` for plugin API 2. Requires Navoke 0.3.0 or later. The desktop app supplies Three.js and runs an offscreen Electron page with a fresh in-memory session per operation. No sign-in, listening server or separate browser is needed. Upgrade Navoke first. Older installations can use the previous plugin version.
 
 Render an OBJ or FBX, or a ZIP containing the model and textures. Convert GLB to a textured OBJ package first. The image workflow returns a PNG and camera metadata. Both workflows include bounds in their outputs.
 
