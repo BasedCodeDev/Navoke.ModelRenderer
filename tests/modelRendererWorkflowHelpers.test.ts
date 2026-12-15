@@ -491,7 +491,7 @@ function fakeSdk(): Parameters<typeof createWorkflows>[0] {
       extractZip: async () => undefined
     },
     browser: {
-      launchPersistentProfile: async () => {
+      evaluateLocalPage: async () => {
         throw new Error("Browser should not be launched by helper tests.");
       }
     },
