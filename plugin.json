@@ -1,9 +1,13 @@
 {
   "id": "navoke.model-renderer",
   "name": "Navoke Model Renderer",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "pluginApiVersion": "2",
   "entrypoint": "dist/index.js",
   "workflows": ["navoke.model-renderer.render-image", "navoke.model-renderer.geometry-bounds"],
+  "agentInstructions": {
+    "navoke.model-renderer.render-image": "skills/render-image.md",
+    "navoke.model-renderer.geometry-bounds": "skills/geometry-bounds.md"
+  },
   "capabilities": ["filesystem.artifacts", "browser"]
 }

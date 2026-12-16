@@ -7,7 +7,7 @@ import type { WorkflowContext, WorkflowDefinition, WorkflowSdk } from "./sdkType
 export const MODEL_RENDER_IMAGE_WORKFLOW_ID = "navoke.model-renderer.render-image";
 export const MODEL_GEOMETRY_BOUNDS_WORKFLOW_ID = "navoke.model-renderer.geometry-bounds";
 
-const MODEL_RENDERER_VERSION = "0.3.0";
+const MODEL_RENDERER_VERSION = "0.3.1";
 const MODEL_ASSET_DIR_NAME = "model-assets";
 const TEXTURE_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif"]);
 const MODEL_EXTENSIONS = new Set([".obj", ".fbx"]);

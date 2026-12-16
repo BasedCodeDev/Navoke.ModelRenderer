@@ -10,8 +10,10 @@ Playwright is a development dependency for the independent test harness only. Fo
 
 ## Workflows
 
-- `navoke.model-renderer.render-image`
-- `navoke.model-renderer.geometry-bounds`
+Use `navoke workflows` to choose a workflow and `navoke workflow <workflowId>` to read its installed guide before preparing inputs.
+
+- [`navoke.model-renderer.render-image`](skills/render-image.md)
+- [`navoke.model-renderer.geometry-bounds`](skills/geometry-bounds.md)
 
 ## Install
 

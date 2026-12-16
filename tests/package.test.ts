@@ -1,3 +1,5 @@
+import fs from "node:fs";
+import path from "node:path";
 import { expect, it } from "vitest";
 import { z } from "zod";
 import type { WorkflowDefinition } from "../src/sdkTypes";
@@ -52,4 +54,27 @@ it("loads the Model Renderer workflow package with render and bounds workflows",
   });
   expect(boundsWorkflow.inputSchema.safeParse({ modelFile: "C:\\tmp\\model.fbx" }).success).toBe(true);
   expect(boundsWorkflow.inputSchema.safeParse({ modelFile: "C:\\tmp\\model.png" }).success).toBe(false);
+});
+
+it("ships a usable agent guide with valid inputs for every workflow", () => {
+  const plugin = require("../plugin.json");
+  const workflows: WorkflowDefinition[] = require("../" + plugin.entrypoint).createWorkflows({ schema: { z } });
+  expect(Object.keys(plugin.agentInstructions).sort()).toEqual([...plugin.workflows].sort());
+  for (const workflow of workflows) {
+    const id = workflow.manifest.id;
+    const file = plugin.agentInstructions[id];
+    const guide = fs.readFileSync(path.join(__dirname, "..", file), "utf8");
+    expect(Buffer.byteLength(guide)).toBeLessThanOrEqual(65536);
+    const examples = [...guide.matchAll(/```json\s+([\s\S]+?)```/g)];
+    expect(examples.length, file).toBeGreaterThan(0);
+    for (const [, example] of examples) {
+      const input = JSON.parse(example);
+      const parsed = workflow.inputSchema.parse(input);
+      expect(parsed, file).toMatchObject(input);
+    }
+    if (id.endsWith("render-image")) {
+      expect(guide).toContain("perspective");
+      expect(guide).toContain('camera.data.type = "ORTHO"');
+    }
+  }
 });
